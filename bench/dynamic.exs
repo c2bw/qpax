@@ -3,7 +3,7 @@ Code.prepend_path(Path.expand(".external/beam"))
 defmodule Dynamic do
   def input(cap, period) do
     opts = [capacity: cap, blocked: 1]
-    {:ok, capacity, e} = Qpax.capacity(Qpax.encoder(opts), cap)
+    {:ok, capacity, e} = Qpax.capacity(Qpax.encoder(opts ++ [policy: :explicit]), cap)
 
     {rows, _} =
       Enum.map_reduce(1..96, e, fn i, e ->
@@ -15,7 +15,13 @@ defmodule Dynamic do
           {"x-counter", Integer.to_string(i)}
         ]
 
-        {:ok, b, c, e} = Qpax.encode(e, id, fields)
+        # Insert explicitly so that the trace does not depend on the policy.
+        {:ok, c, e} =
+          if rem(i - 1, period) == 0,
+            do: Qpax.insert(e, Enum.at(fields, 1)),
+            else: {:ok, "", e}
+
+        {:ok, b, "", e} = Qpax.encode(e, id, fields)
         true = :binary.first(b) > 0
         ctrl = if i == 1, do: capacity <> c, else: c
         {:ok, e} = Qpax.feed_decoder(e, Qpax.Wire.uint(128, 7, id))
