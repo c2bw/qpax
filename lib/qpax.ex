@@ -32,25 +32,51 @@ defmodule Qpax do
   @doc "Static section with raw strings by default."
   @spec encode([field]) :: binary
   def encode(fields), do: Fields.raw(fields)
-  @doc "Static section with explicit string coding."
+
+  @doc """
+  Static section with explicit string coding.
+
+  `:auto` uses Huffman coding only where it is shorter. An unknown mode raises
+  `ArgumentError`.
+  """
   @spec encode([field], mode) :: binary
   def encode(fields, :raw), do: encode(fields)
 
-  def encode(fields, m),
+  def encode(fields, m) when m in [:auto, :huffman],
     do: IO.iodata_to_binary([<<0, 0>>, Enum.map(fields, &Fields.single(&1, m))])
+
+  def encode(_, _), do: raise(ArgumentError, "invalid string coding mode")
 
   @doc "Decode one complete static section. Never-indexed fields retain :never."
   @spec decode(binary) :: {:ok, [field]} | failure
-  def decode(<<0, 0, body::binary>>) when byte_size(body) <= 16_777_214 do
-    {:ok, Fields.quick(body, [], 4096, 16_777_216)}
+  def decode(data), do: static(data, @limits)
+
+  @doc """
+  Decode one complete static section with custom resource limits.
+
+  `:limits` takes the same map as `decoder/1`. Only `:fields`, `:size` and
+  `:wire` apply, because a static section never waits. Invalid options raise
+  `ArgumentError`.
+
+      iex> Qpax.decode(<<0, 0, 209, 193>>, limits: %{fields: 1})
+      {:limit, :fields}
+  """
+  @spec decode(binary, keyword) :: {:ok, [field]} | failure
+  def decode(data, opts) when is_binary(data) do
+    opts = Keyword.validate!(opts, limits: %{})
+    static(data, limits!(opts[:limits]))
+  end
+
+  defp static(<<0, 0, body::binary>>, %{wire: wire} = limits) when byte_size(body) + 2 <= wire do
+    {:ok, Fields.quick(body, [], limits.fields, limits.size)}
   catch
     {:need, _} -> Qpax.Wire.error(:section, :truncated)
     {:limit, _} = e -> e
     e -> Qpax.Wire.error(:section, e)
   end
 
-  def decode(data) do
-    case Decoder.section(%Decoder{limits: @limits}, 0, data) do
+  defp static(data, limits) do
+    case Decoder.section(%Decoder{limits: limits}, 0, data) do
       {:ok, fs, _, _} -> {:ok, fs}
       e -> e
     end
@@ -62,7 +88,9 @@ defmodule Qpax do
   Set `:capacity` and `:blocked` to the peer's advertised limits (both default
   to zero). Choose `:policy` from `:auto`, `:explicit` and `:static`, and
   `:strings` from `:raw`, `:auto` and `:huffman`. Defaults are `:auto` policy
-  and `:raw` strings. The `:outstanding` limit defaults to 4096 sections.
+  and `:raw` strings. `:outstanding` bounds the unacknowledged sections that use
+  the dynamic table and defaults to 4096. At the bound, `encode/3` falls back to
+  literals until the peer sends feedback.
   Invalid configuration raises `ArgumentError`.
   """
   @spec encoder(keyword) :: encoder
@@ -101,9 +129,15 @@ defmodule Qpax do
   @spec decoder(keyword) :: decoder
   def decoder(opts \\ []) do
     opts = Keyword.validate!(opts, capacity: 0, blocked: 0, limits: %{})
-    limits = opts[:limits]
-    unless is_map(limits), do: raise(ArgumentError, "limits must be a map")
 
+    %Decoder{
+      max: limit!(:capacity, opts[:capacity]),
+      budget: limit!(:blocked, opts[:blocked]),
+      limits: limits!(opts[:limits])
+    }
+  end
+
+  defp limits!(limits) when is_map(limits) do
     for {key, value} <- limits do
       unless Map.has_key?(@limits, key),
         do: raise(ArgumentError, "unknown decoder limit #{inspect(key)}")
@@ -111,12 +145,10 @@ defmodule Qpax do
       limit!(key, value)
     end
 
-    %Decoder{
-      max: limit!(:capacity, opts[:capacity]),
-      budget: limit!(:blocked, opts[:blocked]),
-      limits: Map.merge(@limits, limits)
-    }
+    Map.merge(@limits, limits)
   end
+
+  defp limits!(_), do: raise(ArgumentError, "limits must be a map")
 
   defp limit!(_, n) when n in 0..4_611_686_018_427_387_903, do: n
   defp limit!(key, _), do: raise(ArgumentError, "#{key} must be a nonnegative 62-bit integer")
@@ -125,20 +157,50 @@ defmodule Qpax do
   @spec capacity(encoder, non_neg_integer) ::
           {:ok, binary, encoder} | {:deferred, encoder} | failure
   defdelegate capacity(e, n), to: Encoder
-  @doc "Explicit insert or duplicate by absolute index. Deferred operations have no effect."
+
+  @doc """
+  Explicit insert or duplicate by absolute index. Deferred operations have no effect.
+
+  Never-indexed fields cannot be inserted. Passing one, or anything else that is
+  not a pair of binaries or a duplicate, raises `ArgumentError`.
+  """
   @spec insert(encoder, {binary, binary} | {:duplicate, non_neg_integer}) ::
           {:ok, binary, encoder} | {:deferred, encoder} | failure
-  defdelegate insert(e, pair), to: Encoder
-  @doc "Returns section, ordered encoder instructions and replacement state."
-  @spec encode(encoder, non_neg_integer, [field]) :: {:ok, binary, binary, encoder} | failure
-  defdelegate encode(e, id, fields), to: Encoder
-  @doc "Returns fields and decoder bytes, or retains the blocked section."
+  def insert(e, {:duplicate, _} = source), do: Encoder.insert(e, source)
+  def insert(e, {k, v} = pair) when is_binary(k) and is_binary(v), do: Encoder.insert(e, pair)
+
+  # Leave the field out of the message, since it may hold a secret.
+  def insert(_, {_, _, :never}),
+    do: raise(ArgumentError, "never-indexed fields cannot be inserted")
+
+  def insert(_, _), do: raise(ArgumentError, "expected a pair of binaries or {:duplicate, index}")
+
+  @doc """
+  Returns section, ordered encoder instructions and replacement state.
+
+  Falls back to literals when blocked-stream credit, eviction rules or the
+  `:outstanding` bound prevent use of the dynamic table. A stream ID outside
+  0..2^62-1 raises `ArgumentError`.
+  """
+  @spec encode(encoder, non_neg_integer, [field]) :: {:ok, binary, binary, encoder}
+  def encode(e, id, fields), do: Encoder.encode(e, limit!(:stream_id, id), fields)
+
+  @doc """
+  Returns fields and decoder bytes, or retains the blocked section.
+
+  A stream ID outside 0..2^62-1 raises `ArgumentError`.
+  """
   @spec decode(decoder, non_neg_integer, binary) ::
           {:ok, [field], binary, decoder} | {:blocked, decoder} | failure
-  def decode(d, id, data), do: Decoder.section(d, id, data)
-  @doc "Drop all pending sections on the stream and emit cancellation."
+  def decode(d, id, data), do: Decoder.section(d, limit!(:stream_id, id), data)
+
+  @doc """
+  Drop all pending sections on the stream and emit cancellation.
+
+  A stream ID outside 0..2^62-1 raises `ArgumentError`.
+  """
   @spec cancel(decoder, non_neg_integer) :: {binary, decoder}
-  defdelegate cancel(d, id), to: Decoder
+  def cancel(d, id), do: Decoder.cancel(d, limit!(:stream_id, id))
   @doc "Process encoder instructions, returning resumed sections and decoder feedback."
   @spec feed_encoder(decoder, binary) ::
           {:ok, [{non_neg_integer, [field]}], binary, decoder} | failure

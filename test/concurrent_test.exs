@@ -51,7 +51,7 @@ defmodule ConcurrentTest do
         {:ok, e} = feed_decoder(e, ack <> feedback)
         assert e.table.rows == Qpax.DecoderTable.rows(d.table) and e.table.bytes <= 256
         assert e.pins == %{} and e.risk == %{} and e.pending == 0 and e.known == e.table.total
-        assert d.bytes == 0 and d.waiting == []
+        assert d.bytes == 0 and d.held == 0
         {e, d}
       end)
     end

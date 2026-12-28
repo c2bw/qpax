@@ -32,7 +32,7 @@ Held out | 3.213 | 3.24× | 2.188 | 3.60×
 
 ## Decoder storage experiment
 
-Run `bench/storage` and `bench/storage --reads` with GNU patch. Each run copies the current library into two temporary Mix projects. One copy gets the [reverse diff](results/storage/map.patch) to restore the previous qpax decoder. Its hashes match the [previous source manifest](results/pre-storage/environment). The workspace and external codecs are unchanged. This comparison measures the combined changes to storage, parsing and state updates.
+Run `bench/storage` and `bench/storage --reads` with GNU patch. Each run extracts the library from the `v0.1.0` tag into two temporary Mix projects. Later releases changed the decoder, so the patch no longer applies to them. One copy gets the [reverse diff](results/storage/map.patch) to restore the previous qpax decoder. Its hashes match the [previous source manifest](results/pre-storage/environment). The workspace and external codecs are unchanged. This comparison measures the combined changes to storage, parsing and state updates.
 
 The encoder retains its exact and name indexes. The decoder uses two lists of up to 16 entries at the FIFO ends and tuples of 16 for intervening pages. It adds or removes map keys only when crossing a page boundary. Evicted entries leave the oldest list immediately. A one-entry eviction can share the insertion's immutable state update. A batch threads only the table until a section might be ready or the caller needs state back. All waiting sections are reconsidered after each insert.
 

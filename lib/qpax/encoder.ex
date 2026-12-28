@@ -77,6 +77,12 @@ defmodule Qpax.Encoder do
     e -> {:error, e}
   end
 
+  # A peer that withholds acknowledgments costs compression, not requests.
+  def encode(%{pending: n, limit: limit} = s, _, fields) when n >= limit do
+    lines = Enum.map(fields, &Fields.single(&1, s.mode))
+    {:ok, IO.iodata_to_binary([<<0, 0>> | lines]), "", s}
+  end
+
   def encode(s, id, fields) do
     can_risk = Map.has_key?(s.risk, id) or map_size(s.risk) < s.budget
     base = s.table.total
@@ -91,8 +97,6 @@ defmodule Qpax.Encoder do
     state = track(state, id, ric, refs)
     section = [prefix(ric, if(ric == 0, do: 0, else: base), s.max), Enum.reverse(lines)]
     {:ok, IO.iodata_to_binary(section), IO.iodata_to_binary(Enum.reverse(bytes)), state}
-  catch
-    {:limit, _} = e -> e
   end
 
   defp choose(s, f, _, _, _) when tuple_size(f) == 3 or s.policy == :static or s.table.cap == 0,
@@ -133,7 +137,6 @@ defmodule Qpax.Encoder do
   end
 
   defp track(s, _, 0, _), do: s
-  defp track(s, _, _, _) when s.pending >= s.limit, do: throw({:limit, :outstanding})
 
   defp track(s, id, r, refs) do
     q = :queue.in({r, refs}, Map.get(s.queues, id, :queue.new()))

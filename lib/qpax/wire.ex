@@ -51,21 +51,31 @@ defmodule Qpax.Wire do
     if more == 1, do: extend(r, v, k + 7), else: {v, r}
   end
 
-  def str(bin, width \\ 7) do
+  # room is the space left in the table for this string, if it is destined for one.
+  # Checking the declared length avoids buffering an insert that must fail.
+  def str(bin, width \\ 7, room \\ nil) do
     {len, data} = read(bin, width)
     if len > 16_777_216, do: throw(:string_limit)
+    huffman = band(:binary.first(bin), 1 <<< width) != 0
+    if room != nil and shortest(len, huffman) > room, do: throw(:oversize)
     if len > byte_size(data), do: throw({:need, len - byte_size(data)})
     <<payload::binary-size(^len), r::binary>> = data
 
-    if band(:binary.first(bin), 1 <<< width) == 0 do
-      {payload, r}
-    else
+    if huffman do
       case Huffman.decode(payload) do
         {:ok, s} -> {s, r}
         {:error, e} -> throw(e)
       end
+    else
+      {payload, r}
     end
   end
+
+  # Fewest octets a string can decode to. Huffman codes have at most 30 bits,
+  # and up to 7 bits are padding.
+  defp shortest(len, false), do: len
+  defp shortest(0, true), do: 0
+  defp shortest(len, true), do: div(8 * len - 7 + 29, 30)
 
   def literal(s, mode, tag \\ 0, w \\ 7) do
     prefix = uint(tag, w, byte_size(s))

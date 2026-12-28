@@ -30,7 +30,7 @@ defmodule ModelTest do
                  e.table.total == i
 
         assert Enum.map(Enum.sort(e.table.rows), &elem(&1, 1)) == list
-        assert e.pins == %{} and d.waiting == []
+        assert e.pins == %{} and d.held == 0
         {e, d, Enum.reverse(list)}
       end)
     end

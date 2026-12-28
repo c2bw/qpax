@@ -45,6 +45,7 @@ The [errata register](https://www.rfc-editor.org/errata/rfc9204) was checked via
 
 ### Additional evidence
 
+* §§2.1.2, 2.2.1, 3.2.2, 7.1–4 — HostileTest bounds the work per insert and per blocked section, checks release order against a full scan, rejects inserts that cannot fit before buffering them while accepting the largest that does, and covers encoding without acknowledgments. Seeded random input raises no exceptions. All pass.
 * §§3.2.3, 4.2, 5 and RFC 9114 §§4.2, 6, 7.2 — caller tests “peer SETTINGS” and “critical stream accounting” pass for the example. They include simultaneous FIN, remembered capacity and field size. The transport must still enforce these rules.
 * §§2.2, 4.2, 4.4, 4.5, 7.1.3 — the nghttp3 connection fixture passes delayed inserts, N propagation, trailers, feedback and a response plus four critical stream checks. See interop/README.md for the separate simultaneous FIN limitation.
 * §§4.1, 4.3, 4.5 — FastTest passes 9,216 dynamic parser comparisons and 792 whole versus incremental insert comparisons. The pinned QIF error corpus yields ten protocol errors and two valid final RFC fields.

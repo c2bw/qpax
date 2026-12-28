@@ -214,6 +214,6 @@ defmodule ProtocolTest do
     assert {:ok, [{4, [@a]}, {8, [@a, @b]}, {8, [{":method", "GET"}]}], <<132, 136>>, d} =
              feed_encoder(d, @cap <> @ab)
 
-    assert d.waiting == [] and d.bytes == 0
+    assert d.held == 0 and d.bytes == 0
   end
 end

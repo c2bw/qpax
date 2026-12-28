@@ -20,7 +20,7 @@ Add qpax to your dependencies in `mix.exs`. It requires Elixir 1.16 or later.
 ```elixir
 def deps do
   [
-    {:qpax, "~> 0.1.0"}
+    {:qpax, "~> 0.1.1"}
   ]
 end
 ```
@@ -41,6 +41,8 @@ section = Qpax.encode(fields)
 ```
 
 `:never` marks a field that must not be indexed, by qpax or by any intermediary that forwards it. Use it for secrets.
+
+When decoding untrusted input, `Qpax.decode(section, limits: %{fields: 100, size: 16_384})` tightens the default limits.
 
 Strings are sent raw by default. `Qpax.encode(fields, :auto)` uses Huffman coding where it saves space.
 
@@ -87,6 +89,8 @@ Always keep the returned state, and send the returned bytes once and in order:
 | `{:limit, reason}` | A local resource limit was reached. |
 | `{:deferred, encoder}` | The change would evict entries still in use. Retry after more feedback. |
 | `{:error, reason}` with an atom | The local call was invalid, such as a capacity above the maximum. |
+
+Arguments of the wrong kind, such as a negative stream ID or an unknown option, raise `ArgumentError`.
 
 A failed call does not change any state, so you can continue from the state you passed in.
 

@@ -1,11 +1,11 @@
-# qpax 0.1.0 release candidate
+# qpax 0.1.1 release
 
 Licensed under MIT. See [LICENSE](LICENSE) and [third-party notices](NOTICE). `scripts/release-check` writes the package and docs archives with their checksums to `dist/`.
 
 ## Local verification
 
 * `scripts/release-check` passed on Elixir 1.20.2 and OTP 29. Formatting, warnings as errors, tests, example, stress run, locked ExDoc build and package checks passed. The archive declares MIT and zero dependencies. Its LICENSE and NOTICE match the repository. A separate offline production consumer compiled the unpacked dependency, ran the exchange and round-tripped a Huffman-coded sensitive literal.
-* Before the license change, network-disabled containers compiled the library, ran 28 tests and one doctest with zero failures, and completed the exchange on each pair below. The [workflow](.github/workflows/test.yml) requests the same minor series. In the first hosted run every job passed except Elixir 1.16 on OTP 25, where the runner image had no OTP 25 build. That job now uses Ubuntu 24.04. Confirm that hosted CI passes on the release commit.
+* For 0.1.0, before the license change, network-disabled containers compiled the library, ran 28 tests and one doctest with zero failures, and completed the exchange on each pair below. The [workflow](.github/workflows/test.yml) requests the same minor series. The Elixir 1.16 job uses Ubuntu 24.04 because newer images have no OTP 25 build. All jobs passed for 0.1.0. Confirm that hosted CI passes on the release commit.
 
 Elixir | OTP
 ---|---
@@ -25,7 +25,7 @@ The [matrix](MATRIX.md) documents coverage and caller obligations. Live QUIC dep
 
 Before publishing, review the intended Git snapshot, confirm package ownership and project links, and repeat the checks above on the release commit. Keep credentials, build output and external source checkouts out of Git. The local checks do not publish or create tags.
 
-Once CI passes on the release commit, tag it `v0.1.0`, push the tag, then run `mix hex.publish`. The documentation source links depend on that tag. `mix.exs` selects the docs environment for `mix hex.publish`. If `MIX_ENV` is already set, unset it or set it to `docs`.
+Once CI passes on the release commit, tag it with the version (`v0.1.1`), push the tag, then run `mix hex.publish`. The documentation source links depend on that tag. `mix.exs` selects the docs environment for `mix hex.publish`. If `MIX_ENV` is already set, unset it or set it to `docs`.
 
 ## Reproduce from a source checkout
 

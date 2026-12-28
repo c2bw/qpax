@@ -8,14 +8,14 @@ defmodule Qpax.Control do
   # readiness scan when no sections are waiting. Keep the general parser for
   # continuations, partial instructions, other representations and batches.
   def feed(
-        %Decoder{partial: nil, waiting: [], max: max} = s,
+        %Decoder{partial: nil, held: 0, max: max} = s,
         <<3::2, i::6, l, v::binary-size(l)>>,
         :encoder
       )
       when max > 0 and i < 63 and l < 127, do: static_insert(s, i, v)
 
   def feed(
-        %Decoder{partial: nil, waiting: [], max: max} = s,
+        %Decoder{partial: nil, held: 0, max: max} = s,
         <<255, x, l, v::binary-size(l)>>,
         :encoder
       )
@@ -87,12 +87,12 @@ defmodule Qpax.Control do
 
   # Complete raw literals and short duplicates can consume the match
   # context directly. With waiters every insert must pass through resume.
-  defp instructions(%{waiting: []} = s, t, <<i, tail::binary>>, acc) when i < 31 do
+  defp instructions(%{held: 0} = s, t, <<i, tail::binary>>, acc) when i < 31 do
     instructions(s, Qpax.DecoderTable.duplicate(t, i), tail, acc)
   end
 
   defp instructions(
-         %{waiting: []} = s,
+         %{held: 0} = s,
          t,
          <<2::3, n::5, k::binary-size(n), l, v::binary-size(l), tail::binary>>,
          acc
@@ -106,7 +106,7 @@ defmodule Qpax.Control do
       {:more, n} ->
         partial(%{s | table: t}, bin, n, acc)
 
-      {next, tail} when s.waiting != [] and next.total > t.total ->
+      {next, tail} when s.held > 0 and next.total > t.total ->
         {s, acc} = Decoder.resume(%{s | table: next}, acc)
         instructions(s, next, tail, acc)
 

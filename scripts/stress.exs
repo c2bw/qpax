@@ -31,7 +31,7 @@ for i <- 0..999_999, reduce: {e, d} do
     {:ok, e} = feed_decoder(e, feedback)
     true = e.known == e.table.total and e.known == div(i, 2) + 1
     true = e.pending == 0 and e.queues == %{} and e.pins == %{} and e.risk == %{}
-    true = d.bytes == 0 and d.waiting == [] and e.partial == nil and d.partial == nil
+    true = d.bytes == 0 and d.held == 0 and e.partial == nil and d.partial == nil
 
     if rem(i + 1, 100_000) == 0 do
       true = e.table.rows == Qpax.DecoderTable.rows(d.table)

@@ -13,7 +13,8 @@ trap 'rm -rf -- "$temp"' EXIT
 for version in map pages; do
   dir="$temp/$version"
   mkdir "$dir"
-  cp -r lib mix.exs "$dir"
+  # The reverse patch and the recorded results describe this release.
+  git archive v0.1.0 lib mix.exs | tar -x -C "$dir"
   (
     cd "$dir"
     if [ "$version" = map ]; then

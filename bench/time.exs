@@ -112,7 +112,7 @@ defmodule Timing do
       {:ok, e} = Qpax.feed_decoder(e, a)
 
       if verify and
-           (d.waiting != [] or e.pending != 0 or e.table.rows != Qpax.DecoderTable.rows(d.table)),
+           (d.held != 0 or e.pending != 0 or e.table.rows != Qpax.DecoderTable.rows(d.table)),
          do: raise("desync")
 
       {e, d, n + byte_size(w) + byte_size(a) + byte_size(c), b + blocked}

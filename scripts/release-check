@@ -5,7 +5,10 @@ unset MIX_ENV
 export ERL_FLAGS="${ERL_FLAGS:-+S 2:2}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-base=qpax-0.1.0
+version=$(sed -n 's/^  @version "\(.*\)"$/\1/p' mix.exs)
+test -n "$version"
+base=qpax-$version
+grep -qE "^## ${version//./\\.}( |$)" CHANGELOG.md
 
 mix format --check-formatted
 mix compile --force --warnings-as-errors
@@ -19,7 +22,7 @@ test -s doc/Qpax.html
 mix hex.build --output "$tmp/$base.tar"
 tar -xOf "$tmp/$base.tar" metadata.config > "$tmp/meta"
 grep -Fx '{<<"name">>,<<"qpax">>}.' "$tmp/meta"
-grep -Fx '{<<"version">>,<<"0.1.0">>}.' "$tmp/meta"
+grep -Fx "{<<\"version\">>,<<\"$version\">>}." "$tmp/meta"
 grep -Fx '{<<"licenses">>,[<<"MIT">>]}.' "$tmp/meta"
 grep -Fx "MIT License" LICENSE
 grep -Fx '{<<"requirements">>,[]}.' "$tmp/meta"
@@ -29,11 +32,11 @@ for item in lib examples README.md GUIDE.md CHANGELOG.md MATRIX.md mix.exs LICEN
   diff -r "$item" "$tmp/package/$item"
 done
 
-cat > "$tmp/consumer/mix.exs" <<'MIX'
+cat > "$tmp/consumer/mix.exs" <<MIX
 defmodule Smoke.MixProject do
   use Mix.Project
   def project do
-    [app: :smoke, version: "0.1.0", deps: [{:qpax, "~> 0.1.0", path: "../package"}]]
+    [app: :smoke, version: "0.1.0", deps: [{:qpax, "~> $version", path: "../package"}]]
   end
 end
 MIX
