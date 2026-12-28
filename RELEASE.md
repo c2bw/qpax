@@ -1,11 +1,11 @@
 # qpax 0.1.0 release candidate
 
-Licensed under MIT. See [LICENSE](LICENSE) and [third-party notices](NOTICE). No tag or publication has been made. The local Hex archive has SHA-256 `859be90bbe26daa24348d1eb437a59e973a2d5b83db2468307538cdc1942cd43`. Two builds with Hex 2.7.0 on this host produced identical package bytes. The docs archive has a separate checksum in `dist/SHA256SUMS`.
+Licensed under MIT. See [LICENSE](LICENSE) and [third-party notices](NOTICE). `scripts/release-check` writes the package and docs archives with their checksums to `dist/`.
 
 ## Local verification
 
 * `scripts/release-check` passed on Elixir 1.20.2 and OTP 29. Formatting, warnings as errors, tests, example, stress run, locked ExDoc build and package checks passed. The archive declares MIT and zero dependencies. Its LICENSE and NOTICE match the repository. A separate offline production consumer compiled the unpacked dependency, ran the exchange and round-tripped a Huffman-coded sensitive literal.
-* Before the license change, network-disabled containers compiled the library, ran 28 tests and one doctest with zero failures, and completed the exchange on each pair below. The [workflow](.github/workflows/test.yml) requests the same minor series. Hosted CI remains unverified.
+* Before the license change, network-disabled containers compiled the library, ran 28 tests and one doctest with zero failures, and completed the exchange on each pair below. The [workflow](.github/workflows/test.yml) requests the same minor series. In the first hosted run every job passed except Elixir 1.16 on OTP 25, where the runner image had no OTP 25 build. That job now uses Ubuntu 24.04. Confirm that hosted CI passes on the release commit.
 
 Elixir | OTP
 ---|---
@@ -24,6 +24,8 @@ Elixir | OTP
 The [matrix](MATRIX.md) documents coverage and caller obligations. Live QUIC deployments and independent certification remain outside the evidence. The [performance data](bench/README.md) predates final packaging and option validation. Uniform dynamic table reads regressed relative to the prior qpax storage layout. Invalid upstream wire output prevents a general dynamic speed comparison.
 
 Before publishing, review the intended Git snapshot, confirm package ownership and project links, and repeat the checks above on the release commit. Keep credentials, build output and external source checkouts out of Git. The local checks do not publish or create tags.
+
+Once CI passes on the release commit, tag it `v0.1.0`, push the tag, then run `mix hex.publish`. The documentation source links depend on that tag. `mix.exs` selects the docs environment for `mix hex.publish`. If `MIX_ENV` is already set, unset it or set it to `docs`.
 
 ## Reproduce from a source checkout
 

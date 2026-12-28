@@ -8,12 +8,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {elixir: '1.16', otp: '25'}
+          # OTP 25 has no build for newer Ubuntu images.
+          - {elixir: '1.16', otp: '25', os: ubuntu-24.04}
           - {elixir: '1.17', otp: '27'}
           - {elixir: '1.18', otp: '27'}
           - {elixir: '1.19', otp: '27'}
           - {elixir: '1.20', otp: '29'}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: erlef/setup-beam@v1
