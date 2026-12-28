@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+export MIX_ENV=prod ERL_FLAGS="+S 2:2"
+root=$PWD
+case "${1:-}" in
+  "") job=storage; prefix="" ;;
+  --reads) job=reads; prefix=reads- ;;
+  *) echo "usage: bench/storage [--reads]" >&2; exit 2 ;;
+esac
+out="$root/bench/results/storage"
+temp=$(mktemp -d)
+trap 'rm -rf -- "$temp"' EXIT
+for version in map pages; do
+  dir="$temp/$version"
+  mkdir "$dir"
+  cp -r lib mix.exs "$dir"
+  (
+    cd "$dir"
+    if [ "$version" = map ]; then
+      patch --batch -p0 < "$out/map.patch"
+    fi
+    sha256sum lib/*.ex lib/qpax/* > "$out/$version-hashes"
+    mix compile --warnings-as-errors
+  )
+done
+for vm in 1 2 3 4; do
+  order=(map pages)
+  if (( vm % 2 == 0 )); then order=(pages map); fi
+  for version in "${order[@]}"; do
+    (cd "$temp/$version" && mix run "$root/bench/$job.exs") > "$out/$prefix$version-$vm.tsv"
+  done
+done
+python3 bench/storage.py "$job" | tee "$out/${prefix}summary"

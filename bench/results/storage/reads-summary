@@ -1,0 +1,10 @@
+capacity kind map_us pages_us ratio
+256 latest 0.3538 0.3682 0.96x
+256 oldest 0.3455 0.3649 0.95x
+256 uniform 0.3762 0.4018 0.94x
+4096 latest 0.3737 0.3638 1.03x
+4096 oldest 0.3865 0.3885 0.99x
+4096 uniform 0.4058 0.4621 0.88x
+16384 latest 0.3976 0.3560 1.12x
+16384 oldest 0.7150 0.6938 1.03x
+16384 uniform 0.7018 0.7963 0.88x

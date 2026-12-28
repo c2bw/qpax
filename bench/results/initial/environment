@@ -1,0 +1,55 @@
+Linux raven 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64 GNU/Linux
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           46 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  24
+On-line CPU(s) list:                     0-23
+Vendor ID:                               GenuineIntel
+Model name:                              Intel(R) Xeon(R) Gold 5118 CPU @ 2.30GHz
+CPU family:                              6
+Model:                                   85
+Thread(s) per core:                      1
+Core(s) per socket:                      24
+Socket(s):                               1
+Stepping:                                4
+BogoMIPS:                                4589.18
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht syscall nx pdpe1gb rdtscp lm arch_perfmon rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm mpx avx512f avx512dq rdseed adx smap clflushopt clwb avx512cd avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves arat vnmi umip pku ospke md_clear flush_l1d arch_capabilities
+Virtualization:                          VT-x
+Hypervisor vendor:                       KVM
+Virtualization type:                     full
+L1d cache:                               768 KiB (24 instances)
+L1i cache:                               768 KiB (24 instances)
+L2 cache:                                96 MiB (24 instances)
+L3 cache:                                16 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-23
+Erlang/OTP 29 [erts-17.0.4] [source] [64-bit] [smp:2:2] [ds:2:2:10] [async-threads:1] [jit:ns]
+
+Elixir 1.20.2 (compiled with Erlang/OTP 29)
++S 2:2 ae3743a1a4f2e44c9c1f729997a4cfb05a7a90ec
+2e217f626e06cb58e368a6b91386cb1a6ee61c7f0e1f2a9ad39db9ce868c7957  lib/qpax.ex
+1b32475e90b185ec47e0f97d38fcacac05cee48bef1afb54d6e2f63492e41278  lib/qpax/codes.tsv
+316ad1a068bb4089afa048cf46afe8048739c06b609364587dc07d8cd1f76d64  lib/qpax/control.ex
+a9827803cfb630a2ba5b051979262abd5606cea27f0878bf44b7be05ce34112b  lib/qpax/decoder.ex
+a59946f8865381903538fc70065ff3e11ba0e9bebb8a860c205a7b21ccf7952a  lib/qpax/encoder.ex
+45f9c7619acd59c79e7845d9423d25ed9fd7645fab54df45e3e6c82a9342311f  lib/qpax/fields.ex
+f9d4e5ea5e5511859945c71e83deb8bb94fa3f5ea047607bf1e978d55d5ecc2e  lib/qpax/huffman.ex
+9415a9b9a4239254476dc8e5ddbbd1875459d0a8e3fd09066402e918ae1ebea6  lib/qpax/static.tsv
+17967cb1dbc9164dae4bf78288a6006e15fe97ad1babca045ccd4b60b6a8b87d  lib/qpax/table.ex
+f5cf3f9c9a9e14d6a3ed8f403bf4b21be7598bcae6b50e7d9655e48fa1400e52  lib/qpax/wire.ex
+ed8326887a4560244a8da01ac602cb44335fa2c89549ceb6aaf0bbbfef7628a7  bench/check.exs
+efce479c6582a5d3168674199ceb86256fb3ddabee8ea2381e7375545040f497  bench/profile.exs
+3ccc04625a5e773fefa1963b9d02dbb30784d608cc3a286e8fe678a79bc16e1e  bench/time.exs
+e540d2307d4b077be8cf69047bcd7c818b9c7d0c093e4af98015ad54b734cae6  bench/variants.exs
+  7308 _build/prod/lib/qpax/ebin/Elixir.Qpax.Control.beam
+ 15308 _build/prod/lib/qpax/ebin/Elixir.Qpax.Decoder.beam
+ 22896 _build/prod/lib/qpax/ebin/Elixir.Qpax.Encoder.beam
+ 32312 _build/prod/lib/qpax/ebin/Elixir.Qpax.Fields.beam
+ 47540 _build/prod/lib/qpax/ebin/Elixir.Qpax.Huffman.beam
+  2364 _build/prod/lib/qpax/ebin/Elixir.Qpax.Policy.beam
+ 11760 _build/prod/lib/qpax/ebin/Elixir.Qpax.Table.beam
+ 26960 _build/prod/lib/qpax/ebin/Elixir.Qpax.Wire.beam
+ 15964 _build/prod/lib/qpax/ebin/Elixir.Qpax.beam
+182412 total
+8dddc29454845603f88ad5e0fa9cfa8c62c20ba03df9c288ef417d2f2c372608  bench/lookup.exs

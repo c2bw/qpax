@@ -1,0 +1,13 @@
+{<<0, 128, 209>>,
+ {:error,
+  %{code: 512, reason: :negative_base, scope: :connection, context: :section}}}
+{1, "028080", "020080", :error}
+{253, "FE8080", "FE0080", :error}
+{254, "FF8080", "FF000080", :error}
+{255, "008080", "FF010080", :error}
+{256, "018080", "FF020080", :error}
+{300, "2D8080", "FF2E0080", :error}
+{:empty_static, {:ok, [{":authority", :undefined}]},
+ {:ok, [{":authority", ""}]}}
+{:age, {:ok, [{":age", "0"}]}, {:ok, [{"age", "0"}]}}
+2000 historical prefix-adjusted body checks and Huffman samples

@@ -1,0 +1,7 @@
+Before tuning, score each direction independently by geometric mean of paired median time ratios across simple, typical, response, large and varied. Bootstrap batches within workloads for conditional 95% intervals. Require lower bound above one and reproducibility across VMs. Static encoding scores only historical body equivalence. Score dynamic separately only with valid matched wires and semantics. Exclude failures explicitly. Small (<5%) differences inconclusive.
+
+Exploratory control benchmark uses 256 instructions and one increment. After the pilot with repeated duplicates, add distinct literal insertions as a separate sensitivity check. Neither is an end-to-end dynamic score.
+
+A follow-up dynamic decoder comparison uses unmodified Erlang cow_qpack as a separate comparator. Precompute qpax wires, require both to return identical ordered fields and feedback, and time control processing plus field decoding on the same sequences. Use capacities 256, 4096 and 16384, 96 sections with repeated references, or fresh inserts each time. Report every row and geometric mean, three VMs, nine alternating batches per VM. No encoder or full dynamic win follows from these rows.
+
+Decoder storage investigation compares the previous qpax map to the paged implementation under sustained churn. Inspect individual time, reductions, attributed allocations and retained decoder size. Check lookup sensitivity separately for newest, oldest and uniform references. Keep these exploratory measurements distinct from both independent comparators.

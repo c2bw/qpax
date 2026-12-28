@@ -1,0 +1,41 @@
+
+QPACK Benchmarks (N=10000)
+==========================================
+
+Encoding Benchmarks
+-------------------
+  Simple request (4 headers, static)        2.21 us/op      453370.8 ops/s
+  Typical request (8 headers)               5.59 us/op      178839.7 ops/s
+  Response (5 headers)                      3.11 us/op      321978.2 ops/s
+  Large (50 custom headers)                26.78 us/op       37345.5 ops/s
+
+Decoding Benchmarks
+-------------------
+  Simple request (4 headers)                0.77 us/op     1293661.1 ops/s
+  Typical request (8 headers)               1.31 us/op      760803.4 ops/s
+  Large (50 custom headers)                 6.63 us/op      150784.1 ops/s
+
+Roundtrip Benchmarks
+--------------------
+  Request roundtrip (7 headers)             4.84 us/op      206517.7 ops/s
+  Stateful roundtrip                        5.69 us/op      175765.5 ops/s
+
+Huffman Benchmarks
+------------------
+  Encode short (3 bytes)                    0.45 us/op     2231644.7 ops/s
+  Encode medium (15 bytes)                  0.74 us/op     1344266.7 ops/s
+  Encode long (31 bytes)                    1.12 us/op      892219.8 ops/s
+  Decode short                              0.36 us/op     2770850.7 ops/s
+  Decode medium                             0.68 us/op     1474056.6 ops/s
+  Decode long                               1.30 us/op      767636.4 ops/s
+  Decode safe (validated)                   0.72 us/op     1393534.0 ops/s
+
+Dynamic Table Benchmarks
+------------------------
+  Process insert instruction                0.28 us/op     3589375.4 ops/s
+  Process 3 insert instructions             1.18 us/op      845308.5 ops/s
+  Encode with insertion                     1.39 us/op      720253.5 ops/s
+  Encode with stream tracking               1.35 us/op      741125.0 ops/s
+
+
+==========================================

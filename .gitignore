@@ -1,0 +1,7 @@
+/_build/
+/deps/
+/.external/
+/erl_crash.dump
+/doc/
+/dist/
+/qpax-*.tar

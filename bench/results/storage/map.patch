@@ -1,0 +1,368 @@
+--- lib/qpax/control.ex
++++ lib/qpax/control.ex
+@@ -34,7 +34,7 @@
+ 
+   defp static_insert(s, i, v) do
+     {k, _} = Wire.entry(i)
+-    t = Qpax.DecoderTable.named(s.table, k, v)
++    t = Qpax.Table.put(s.table, {k, v}, nil)
+     {:ok, [], <<1>>, %{s | table: t}}
+   catch
+     e -> Wire.error(:encoder, e)
+@@ -63,60 +63,34 @@
+     collect(s, tail, acc)
+   end
+ 
+-  defp feedback(s, bin) do
+-    Encoder.feedback(s, bin)
++  defp one(s, bin) do
++    case s do
++      %Encoder{} -> Encoder.feedback(s, bin)
++      %Decoder{} -> Decoder.instruction(s, bin)
++    end
+   catch
+     {:need, n} -> {:more, n}
+   end
+ 
+   defp run(s, "", acc), do: {s, acc}
+ 
+-  defp run(%Decoder{max: 0}, _, _), do: throw(:disabled)
+-  defp run(%Decoder{} = s, bin, acc), do: instructions(s, s.table, bin, acc)
+-
+-  defp run(%Encoder{} = s, bin, acc) do
+-    case feedback(s, bin) do
+-      {:more, n} -> partial(s, bin, n, acc)
+-      {next, tail} -> run(next, tail, acc)
+-    end
+-  end
+-
+-  # Keep the outer state unchanged until we need to process a waiter or
+-  # return to the caller. A chunk may contain many table changes.
+-  defp instructions(s, t, "", acc), do: {%{s | table: t}, acc}
+-
+-  # Complete raw literals and short duplicates can consume the match
+-  # context directly. With waiters every insert must pass through resume.
+-  defp instructions(%{waiting: []} = s, t, <<i, tail::binary>>, acc) when i < 31 do
+-    instructions(s, Qpax.DecoderTable.duplicate(t, i), tail, acc)
+-  end
+-
+-  defp instructions(
+-         %{waiting: []} = s,
+-         t,
+-         <<2::3, n::5, k::binary-size(n), l, v::binary-size(l), tail::binary>>,
+-         acc
+-       )
+-       when n < 31 and l < 127 do
+-    instructions(s, Qpax.DecoderTable.put(t, k, v), tail, acc)
++  # With no waiters a complete short Duplicate cannot generate a section event.
++  defp run(%Decoder{waiting: [], max: max} = s, <<i, tail::binary>>, acc)
++       when i < 31 and max > 0 do
++    run(%{s | table: Qpax.Table.duplicate(s.table, i)}, tail, acc)
+   end
+ 
+-  defp instructions(s, t, bin, acc) do
+-    case Decoder.instruction(t, s.max, bin) do
++  defp run(s, bin, acc) do
++    case one(s, bin) do
+       {:more, n} ->
+-        partial(%{s | table: t}, bin, n, acc)
+-
+-      {next, tail} when s.waiting != [] and next.total > t.total ->
+-        {s, acc} = Decoder.resume(%{s | table: next}, acc)
+-        instructions(s, next, tail, acc)
++        if n + byte_size(bin) > 33_554_452, do: throw(:string_limit)
++        {%{s | partial: {[:binary.copy(bin)], n, {[], 0}}}, acc}
+ 
+       {next, tail} ->
+-        instructions(s, next, tail, acc)
+-    end
+-  end
++        {next, acc} =
++          if next.table.total > s.table.total, do: Decoder.resume(next, acc), else: {next, acc}
+ 
+-  defp partial(s, bin, n, acc) do
+-    if n + byte_size(bin) > 33_554_452, do: throw(:string_limit)
+-    {%{s | partial: {[:binary.copy(bin)], n, {[], 0}}}, acc}
++        run(next, tail, acc)
++    end
+   end
+ end
+--- lib/qpax/decoder.ex
++++ lib/qpax/decoder.ex
+@@ -1,34 +1,37 @@
+ defmodule Qpax.Decoder do
+   @moduledoc false
+   import Qpax.Wire
+-  alias Qpax.Fields
+-  alias Qpax.DecoderTable, as: Table
++  alias Qpax.{Table, Fields}
+   defstruct table: %Table{}, max: 0, budget: 0, partial: nil, waiting: [], bytes: 0, limits: %{}
+ 
+-  def instruction(t, max, <<h, _::binary>> = data) do
+-    cond do
+-      h >= 128 ->
+-        {i, a} = read(data, 6)
+-        {k, _} = if h >= 192, do: entry(i), else: Table.relative(t, i)
+-        {v, r} = str(a)
+-        {Table.named(t, k, v), r}
+-
+-      h >= 64 ->
+-        {k, a} = str(data, 5)
+-        {v, r} = str(a)
+-        {Table.put(t, k, v), r}
+-
+-      h >= 32 ->
+-        {cap, r} = read(data, 5)
+-        if cap > max, do: throw(:capacity)
+-        {Table.resize(t, cap), r}
+-
+-      true ->
+-        {i, r} = read(data, 5)
+-        {Table.duplicate(t, i), r}
+-    end
+-  catch
+-    {:need, n} -> {:more, n}
++  def instruction(s, <<h, _::binary>> = data) do
++    if s.max == 0, do: throw(:disabled)
++    t = s.table
++
++    {next, r} =
++      cond do
++        h >= 128 ->
++          {i, a} = read(data, 6)
++          {k, _} = if h >= 192, do: entry(i), else: Table.relative(t, i)
++          {v, r} = str(a)
++          {Table.put(t, {k, v}, nil), r}
++
++        h >= 64 ->
++          {k, a} = str(data, 5)
++          {v, r} = str(a)
++          {Table.put(t, {k, v}, nil), r}
++
++        h >= 32 ->
++          {cap, r} = read(data, 5)
++          if cap > s.max, do: throw(:capacity)
++          {Table.resize(t, cap, nil), r}
++
++        true ->
++          {i, r} = read(data, 5)
++          {Table.duplicate(t, i), r}
++      end
++
++    {%{s | table: next}, r}
+   end
+ 
+   def section(s, id, bin) do
+--- lib/qpax/fields.ex
++++ lib/qpax/fields.ex
+@@ -62,13 +62,13 @@
+ 
+   defp loop(<<2::2, i::6, tail::binary>>, b, r, t, count, left, seen, out)
+        when i < 63 and b - i <= r do
+-    f = Qpax.DecoderTable.get(t, b - i - 1)
++    f = Table.get(t, b - i - 1)
+     loop(tail, b, r, t, count - 1, left - Table.size(f), max(seen, b - i), [f | out])
+   end
+ 
+   defp loop(<<1::4, i::4, tail::binary>>, b, r, t, count, left, seen, out)
+        when i < 15 and b + i < r do
+-    f = Qpax.DecoderTable.get(t, b + i)
++    f = Table.get(t, b + i)
+     loop(tail, b, r, t, count - 1, left - Table.size(f), max(seen, b + i + 1), [f | out])
+   end
+ 
+@@ -118,7 +118,7 @@
+       when x < 128 and l < 127, do: quick(t, [{k, v} | a], c - 1, n - 39 - x - l)
+ 
+   def quick(bin, a, c, n) do
+-    {f, t, 0} = line(bin, 0, %Qpax.DecoderTable{})
++    {f, t, 0} = line(bin, 0, %Table{})
+     quick(t, [f | a], c - 1, n - 32 - byte_size(elem(f, 0)) - byte_size(elem(f, 1)))
+   end
+ 
+@@ -126,16 +126,11 @@
+     cond do
+       h >= 128 ->
+         {i, r} = read(bin, 6)
+-        if h >= 192, do: {entry(i), r, 0}, else: {Qpax.DecoderTable.get(t, b - i - 1), r, b - i}
++        if h >= 192, do: {entry(i), r, 0}, else: {Table.get(t, b - i - 1), r, b - i}
+ 
+       h >= 64 ->
+         {i, r} = read(bin, 4)
+-
+-        {p, ref} =
+-          if band(h, 16) > 0,
+-            do: {entry(i), 0},
+-            else: {Qpax.DecoderTable.get(t, b - i - 1), b - i}
+-
++        {p, ref} = if band(h, 16) > 0, do: {entry(i), 0}, else: {Table.get(t, b - i - 1), b - i}
+         value(elem(p, 0), r, ref, band(h, 32))
+ 
+       h >= 32 ->
+@@ -144,11 +139,11 @@
+ 
+       h >= 16 ->
+         {i, r} = read(bin, 4)
+-        {Qpax.DecoderTable.get(t, b + i), r, b + i + 1}
++        {Table.get(t, b + i), r, b + i + 1}
+ 
+       true ->
+         {i, r} = read(bin, 3)
+-        value(elem(Qpax.DecoderTable.get(t, b + i), 0), r, b + i + 1, band(h, 8))
++        value(elem(Table.get(t, b + i), 0), r, b + i + 1, band(h, 8))
+     end
+   end
+ 
+--- lib/qpax/table.ex
++++ lib/qpax/table.ex
+@@ -3,6 +3,7 @@
+   defstruct cap: 0, bytes: 0, total: 0, rows: %{}, exact: %{}, names: %{}
+   def size({k, v}), do: 32 + byte_size(k) + byte_size(v)
+   def get(t, i), do: Map.get(t.rows, i) || throw(:dynamic_index)
++  def relative(t, i), do: get(t, t.total - 1 - i)
+ 
+   def compact(b) do
+     if :binary.referenced_byte_size(b) > max(4096, 4 * byte_size(b)), do: :binary.copy(b), else: b
+@@ -22,17 +23,26 @@
+       | total: i + 1,
+         bytes: t.bytes + cost,
+         rows: Map.put(t.rows, i, item),
+-        exact: Map.put(t.exact, item, i),
+-        names: Map.put(t.names, k, i)
++        exact: if(guard, do: Map.put(t.exact, item, i), else: %{}),
++        names: if(guard, do: Map.put(t.names, k, i), else: %{})
+     }
+   end
+ 
++  # Source slices already belong to the table and can be shared.
++  def duplicate(t, relative) do
++    item = relative(t, relative)
++    n = size(item)
++    if t.total >= 4_611_686_018_427_387_903, do: throw(:integer_limit)
++    t = trim(t, n, nil)
++    %{t | total: t.total + 1, bytes: t.bytes + n, rows: Map.put(t.rows, t.total, item)}
++  end
++
+   def resize(t, n, guard), do: trim(%{t | cap: n}, 0, guard)
+   defp trim(t, n, _) when t.bytes + n <= t.cap, do: t
+ 
+   defp trim(t, n, guard) do
+     i = t.total - map_size(t.rows)
+-    if not guard.(i), do: throw(:protected)
++    if guard && not guard.(i), do: throw(:protected)
+     {k, _} = old = get(t, i)
+ 
+     trim(
+@@ -40,8 +50,8 @@
+         t
+         | bytes: t.bytes - size(old),
+           rows: Map.delete(t.rows, i),
+-          names: forget(t.names, k, i),
+-          exact: forget(t.exact, old, i)
++          names: if(guard, do: forget(t.names, k, i), else: %{}),
++          exact: if(guard, do: forget(t.exact, old, i), else: %{})
+       },
+       n,
+       guard
+--- lib/qpax/decoder_table.ex
++++ /dev/null
+@@ -1,99 +0,0 @@
+-defmodule Qpax.DecoderTable do
+-  @moduledoc false
+-  alias Qpax.Table
+-  # Power of two so a masked distance from split gives the tuple offset.
+-  @page 16
+-  @max 4_611_686_018_427_387_903
+-  # Entries form one contiguous interval [first, total). The two partial
+-  # pages are lists in eviction and insertion order respectively. Full pages
+-  # between them are tuples keyed by their first absolute index.
+-  defstruct cap: 0, bytes: 0, total: 0, first: 0, front: [], pages: %{}, split: 0, back: []
+-
+-  def get(%{total: total, first: first, split: split, back: back, front: front, pages: pages}, i) do
+-    cond do
+-      i < first or i >= total ->
+-        throw(:dynamic_index)
+-
+-      i == total - 1 and back != [] ->
+-        hd(back)
+-
+-      i == first and front != [] ->
+-        hd(front)
+-
+-      i >= split ->
+-        :lists.nth(total - i, back)
+-
+-      i < split - map_size(pages) * @page ->
+-        :lists.nth(i - first + 1, front)
+-
+-      true ->
+-        offset = Bitwise.band(i - split, @page - 1)
+-        elem(Map.fetch!(pages, i - offset), offset)
+-    end
+-  end
+-
+-  def relative(t, i), do: get(t, t.total - 1 - i)
+-  def duplicate(t, i), do: append(t, relative(t, i))
+-  def put(t, k, v), do: named(t, Table.compact(k), v)
+-  # A referenced name is already in static or compact table storage.
+-  def named(t, k, v), do: append(t, {k, Table.compact(v)})
+-  def resize(t, n), do: trim(%{t | cap: n}, n)
+-  defp append(t, _) when t.total >= @max, do: throw(:integer_limit)
+-
+-  defp append(t, f) do
+-    size = Table.size(f)
+-    if size > t.cap, do: throw(:oversize)
+-    insert(t, f, t.bytes + size)
+-  end
+-
+-  # Combine the common FIFO removal and insertion in one immutable update.
+-  defp insert(%{front: [{k, v} | rest]} = t, f, bytes)
+-       when bytes > t.cap and bytes - 32 - byte_size(k) - byte_size(v) <= t.cap and
+-              t.total - t.split < @page do
+-    %{
+-      t
+-      | first: t.first + 1,
+-        front: rest,
+-        bytes: bytes - 32 - byte_size(k) - byte_size(v),
+-        total: t.total + 1,
+-        back: [f | t.back]
+-    }
+-  end
+-
+-  defp insert(t, f, bytes) when bytes > t.cap do
+-    size = bytes - t.bytes
+-    t = trim(t, t.cap - size)
+-    insert(t, f, t.bytes + size)
+-  end
+-
+-  defp insert(t, f, bytes) when t.total - t.split == @page do
+-    page = List.to_tuple(:lists.reverse(t.back))
+-
+-    %{
+-      t
+-      | total: t.total + 1,
+-        bytes: bytes,
+-        pages: Map.put(t.pages, t.split, page),
+-        split: t.total,
+-        back: [f]
+-    }
+-  end
+-
+-  defp insert(t, f, bytes), do: %{t | total: t.total + 1, bytes: bytes, back: [f | t.back]}
+-
+-  defp trim(t, n) when t.bytes <= n, do: t
+-
+-  defp trim(%{front: [old | tail]} = t, n) do
+-    trim(%{t | front: tail, bytes: t.bytes - Table.size(old), first: t.first + 1}, n)
+-  end
+-
+-  defp trim(t, n) when map_size(t.pages) > 0 do
+-    {page, pages} = Map.pop!(t.pages, t.first)
+-    trim(%{t | front: Tuple.to_list(page), pages: pages}, n)
+-  end
+-
+-  defp trim(t, n), do: trim(%{t | front: :lists.reverse(t.back), back: [], split: t.total}, n)
+-
+-  # For invariant checks outside the codec.
+-  def rows(t), do: Map.new(t.first..(t.total - 1)//1, fn i -> {i, get(t, i)} end)
+-end

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+unset MIX_ENV
+export ERL_FLAGS="${ERL_FLAGS:-+S 2:2}"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+base=qpax-0.1.0
+
+mix format --check-formatted
+mix compile --force --warnings-as-errors
+mix test --warnings-as-errors
+mix run examples/exchange.exs
+MIX_ENV=prod mix run scripts/stress.exs
+MIX_ENV=docs mix deps.get --check-locked
+mix docs --warnings-as-errors
+test -s doc/index.html
+test -s doc/Qpax.html
+mix hex.build --output "$tmp/$base.tar"
+tar -xOf "$tmp/$base.tar" metadata.config > "$tmp/meta"
+grep -Fx '{<<"name">>,<<"qpax">>}.' "$tmp/meta"
+grep -Fx '{<<"version">>,<<"0.1.0">>}.' "$tmp/meta"
+grep -Fx '{<<"licenses">>,[<<"MIT">>]}.' "$tmp/meta"
+grep -Fx "MIT License" LICENSE
+grep -Fx '{<<"requirements">>,[]}.' "$tmp/meta"
+mkdir "$tmp/package" "$tmp/consumer"
+tar -xOf "$tmp/$base.tar" contents.tar.gz | tar -xzf - -C "$tmp/package"
+for item in lib examples README.md GUIDE.md CHANGELOG.md MATRIX.md mix.exs LICENSE NOTICE; do
+  diff -r "$item" "$tmp/package/$item"
+done
+
+cat > "$tmp/consumer/mix.exs" <<'MIX'
+defmodule Smoke.MixProject do
+  use Mix.Project
+  def project do
+    [app: :smoke, version: "0.1.0", deps: [{:qpax, "~> 0.1.0", path: "../package"}]]
+  end
+end
+MIX
+(
+  cd "$tmp/consumer"
+  export MIX_ENV=prod HEX_OFFLINE=1
+  mix compile --warnings-as-errors
+  mix run ../package/examples/exchange.exs
+  mix run -e 'fields = [{":method", "GET"}, {"x", "www.example.com", :never}]
+              {:ok, ^fields} = Qpax.decode(Qpax.encode(fields, :huffman))'
+)
+tar -czf "$tmp/$base-docs.tar.gz" -C doc .
+mkdir -p dist
+cp "$tmp/$base.tar" "$tmp/$base-docs.tar.gz" dist/
+(cd dist && sha256sum "$base.tar" "$base-docs.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS)

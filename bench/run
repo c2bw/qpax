@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+export MIX_ENV=prod ERL_FLAGS="+S 2:2"
+sha=ae3743a1a4f2e44c9c1f729997a4cfb05a7a90ec
+dir=${BASELINE:-$PWD/.external/erlang_qpack}
+if [ ! -d "$dir" ]; then git clone https://github.com/benoitc/erlang_qpack "$dir"; git -C "$dir" checkout -q "$sha"; fi
+test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+mkdir -p bench/results .external/beam
+erlc -o .external/beam "$dir"/src/*.erl "$dir"/test/qpack_bench.erl
+{ time mix compile --force --warnings-as-errors; } 2>bench/results/compile-time
+{ uname -a; lscpu | sed -n "1,25p"; elixir -v; echo "$ERL_FLAGS $sha"; sha256sum lib/*.ex lib/qpax/* bench/*.exs; wc -c _build/prod/lib/qpax/ebin/*.beam; } > bench/results/environment
+erl -noshell -pa .external/beam -eval 'qpack_bench:run(),halt().' >bench/results/upstream
+mix run bench/check.exs >bench/results/baseline
+for i in 1 2 3; do mix run bench/time.exs >bench/results/$i.tsv; done
+mix run bench/variants.exs >bench/results/variants.tsv
+mix run bench/lookup.exs >bench/results/lookup
+mix run bench/profile.exs >bench/results/profile
+python3 bench/report.py | tee bench/results/summary

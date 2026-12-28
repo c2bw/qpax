@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+export MIX_ENV=prod ERL_FLAGS="+S 2:2"
+sha=09ab7bdee5ec27176df1c90f8f52f59e3f71a268
+dir=.external/cowlib
+mkdir -p .external/beam bench/results
+if [ ! -d "$dir" ]; then
+  git init -q "$dir"
+  git -C "$dir" fetch --depth=1 https://github.com/ninenines/cowlib "$sha"
+  git -C "$dir" checkout -q FETCH_HEAD
+fi
+test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+erlc -I "$dir/include" -o .external/beam "$dir/src/cow_qpack.erl"
+mix compile --warnings-as-errors
+for i in 1 2 3; do mix run bench/dynamic.exs >"bench/results/dynamic-$i.tsv"; done
+python3 bench/dynamic.py | tee bench/results/dynamic-summary
