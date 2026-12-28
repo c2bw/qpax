@@ -1,4 +1,4 @@
-# qpax 0.1.1 release
+# qpax 0.1.2 release
 
 Licensed under MIT. See [LICENSE](LICENSE) and [third-party notices](NOTICE). `scripts/release-check` writes the package and docs archives with their checksums to `dist/`.
 
@@ -15,7 +15,7 @@ Elixir | OTP
 1.19.5 | 27
 1.20.5 | 29
 
-* `MIX_ENV=prod mix run scripts/stress.exs` exercised one connection with 4096 bytes of capacity and one blocked stream allowed. It inserted 500,000 entries, resumed 400,000 blocked sections, cancelled 100,000 and decoded another 500,000 immediately. Queues and pins cleared on every iteration. Across ten checkpoints the state occupied 2,056–2,112 BEAM words and the process reported 143,064 bytes after collection. These samples cover one workload and cannot exclude leaks in other scenarios.
+* `MIX_ENV=prod mix run scripts/stress.exs` exercised one connection with 4096 bytes of capacity and one blocked stream allowed. It inserted 500,000 entries, resumed 400,000 blocked sections, cancelled 100,000 and decoded another 500,000 immediately. Queues and pins cleared on every iteration. Across ten checkpoints the state occupied 2,899–2,981 BEAM words and the process reported 143,064–176,552 bytes after collection. These samples cover one workload and cannot exclude leaks in other scenarios.
 * The [RFC table check](test/tables.py) matched all 99 static entries and 257 Huffman codes. See the reproduction commands below for input downloads.
 * Before the license change, `interop/run` matched all 112 [recorded rows](interop/results.txt) and 100,544 ordered comparisons with nghttp3 and ls-qpack. The nghttp3 connection exercise passed. Of 12 draft error fixtures, ten were rejected and two decoded as valid RFC 9204 static fields. See [interop scope](interop/README.md).
 
@@ -25,7 +25,7 @@ The [matrix](MATRIX.md) documents coverage and caller obligations. Live QUIC dep
 
 Before publishing, review the intended Git snapshot, confirm package ownership and project links, and repeat the checks above on the release commit. Keep credentials, build output and external source checkouts out of Git. The local checks do not publish or create tags.
 
-Once CI passes on the release commit, tag it with the version (`v0.1.1`), push the tag, then run `mix hex.publish`. The documentation source links depend on that tag. `mix.exs` selects the docs environment for `mix hex.publish`. If `MIX_ENV` is already set, unset it or set it to `docs`.
+Once CI passes on the release commit, tag it with the version (`v0.1.2`), push the tag, then run `mix hex.publish`. The documentation source links depend on that tag. `mix.exs` selects the docs environment for `mix hex.publish`. If `MIX_ENV` is already set, unset it or set it to `docs`.
 
 ## Reproduce from a source checkout
 

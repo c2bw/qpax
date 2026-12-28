@@ -7,6 +7,7 @@ defmodule Qpax.DecoderTable do
   # Entries form one contiguous interval [first, total). The two partial
   # pages are lists in eviction and insertion order respectively. Full pages
   # between them are tuples keyed by their first absolute index.
+  @derive {Inspect, only: [:cap, :bytes, :total, :first]}
   defstruct cap: 0, bytes: 0, total: 0, first: 0, front: [], pages: %{}, split: 0, back: []
 
   def get(%{total: total, first: first, split: split, back: back, front: front, pages: pages}, i) do

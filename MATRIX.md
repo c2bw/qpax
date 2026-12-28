@@ -6,7 +6,7 @@ Entries group requirements sharing a check. Pass means that the named local chec
 ---|---|---|---
 2.1, 2.2 | Emit and return representations in order including duplicates | Encoder, Fields | forms, ordered resumption, QIF pass
 2.1.1, 3.2.2, 4.3.1 | No insert, duplicate or shrink evicts unknown or referenced entries, including current selections | Encoder, Table | zero risk, feedback queues, exchange pass
-2.1.1.1 | Eviction policy may drain or duplicate | Encoder | explicit duplication and deferral in exchange, zero risk pass. explicit draining tested in drain with explicit duplicate. Automatic draining omitted
+2.1.1.1 | Eviction policy may drain or duplicate | Encoder | explicit duplication and deferral in exchange, zero risk pass. explicit draining tested in drain with explicit duplicate. Automatic copying and draining in EncoderTest pass
 2.1.2 | Proactively cap distinct potentially blocked streams | Encoder | feedback queues, zero risk, reordered concurrent traffic pass
 2.1.2, 2.2.1 | Excess distinct blocked streams fail 0x200 | Decoder | limits pass
 2.1.3 | Wait for whole instruction flow credit on stream and connection | HTTP/3 | caller
@@ -45,6 +45,7 @@ The [errata register](https://www.rfc-editor.org/errata/rfc9204) was checked via
 
 ### Additional evidence
 
+* §§2.1.1, 2.1.1.1, 4.3.4, 7.1 — EncoderTest checks that a full table keeps turning over when one entry is in constant use, that stable or never-repeating fields cause no churn, and that random policies, explicit inserts, capacity changes, cancellation and delayed feedback keep both tables equal. It also bounds feedback work and retained packet memory and checks that inspecting state hides values. All pass.
 * §§2.1.2, 2.2.1, 3.2.2, 7.1–4 — HostileTest bounds the work per insert and per blocked section, checks release order against a full scan, rejects inserts that cannot fit before buffering them while accepting the largest that does, and covers encoding without acknowledgments. Seeded random input raises no exceptions. All pass.
 * §§3.2.3, 4.2, 5 and RFC 9114 §§4.2, 6, 7.2 — caller tests “peer SETTINGS” and “critical stream accounting” pass for the example. They include simultaneous FIN, remembered capacity and field size. The transport must still enforce these rules.
 * §§2.2, 4.2, 4.4, 4.5, 7.1.3 — the nghttp3 connection fixture passes delayed inserts, N propagation, trailers, feedback and a response plus four critical stream checks. See interop/README.md for the separate simultaneous FIN limitation.

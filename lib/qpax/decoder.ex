@@ -4,6 +4,9 @@ defmodule Qpax.Decoder do
   alias Qpax.Fields
   alias Qpax.DecoderTable, as: Table
 
+  # The state holds header values, which must not reach logs.
+  @derive {Inspect, only: [:max, :budget, :held, :bytes, :limits]}
+
   # waiting maps each blocked stream to a queue of {seq, ric, base, body}, and
   # heads orders the oldest section of each stream by {ric, seq, id}. Only a head
   # can be released, so an insert need not look at the other sections.

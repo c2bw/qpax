@@ -1,13 +1,14 @@
 import Qpax
 settings = [capacity: 4096, blocked: 1]
-{:ok, cap, e} = capacity(encoder(settings), 4096)
+{:ok, cap, e} = capacity(encoder(settings ++ [policy: :explicit]), 4096)
 {:ok, [], "", d} = feed_encoder(decoder(settings), cap)
 
 for i <- 0..999_999, reduce: {e, d} do
   {e, d} ->
     id = i * 4
     fields = [{"server", Integer.to_string(div(i, 2))}]
-    {:ok, wire, control, e} = encode(e, id, fields)
+    {:ok, control, e} = if rem(i, 2) == 0, do: insert(e, hd(fields)), else: {:ok, "", e}
+    {:ok, wire, "", e} = encode(e, id, fields)
 
     {feedback, d} =
       case rem(i, 10) do

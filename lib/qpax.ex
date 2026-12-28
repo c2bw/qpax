@@ -86,9 +86,26 @@ defmodule Qpax do
   Creates an encoder with peer settings. Active capacity starts at zero.
 
   Set `:capacity` and `:blocked` to the peer's advertised limits (both default
-  to zero). Choose `:policy` from `:auto`, `:explicit` and `:static`, and
-  `:strings` from `:raw`, `:auto` and `:huffman`. Defaults are `:auto` policy
-  and `:raw` strings. `:outstanding` bounds the unacknowledged sections that use
+  to zero). Choose `:strings` from `:raw` (the default), `:auto` and `:huffman`.
+
+  `:policy` decides which fields `encode/3` adds to the dynamic table:
+
+    * `:auto` (the default) adds a few common names with values up to 256 bytes
+    * `{:auto, names}` also adds the given names, with the same size limit
+    * a function takes `{name, value}` and returns whether to add the field
+    * `:explicit` adds only what `insert/2` is given
+    * `:static` does not use the dynamic table for fields
+
+  Never-indexed fields are not added under any policy. Do not add fields that
+  hold secrets.
+
+      iex> e = Qpax.encoder(capacity: 256, blocked: 1, policy: {:auto, ["x-version"]})
+      iex> {:ok, _, e} = Qpax.capacity(e, 256)
+      iex> {:ok, _, instructions, _} = Qpax.encode(e, 0, [{"x-version", "1"}])
+      iex> instructions
+      <<73, "x-version", 1, "1">>
+
+  `:outstanding` bounds the unacknowledged sections that use
   the dynamic table and defaults to 4096. At the bound, `encode/3` falls back to
   literals until the peer sends feedback.
   Invalid configuration raises `ArgumentError`.
@@ -107,7 +124,7 @@ defmodule Qpax do
     unless opts[:strings] in [:raw, :auto, :huffman],
       do: raise(ArgumentError, "invalid string coding mode")
 
-    unless opts[:policy] in [:auto, :static, :explicit],
+    unless Qpax.Policy.valid?(opts[:policy]),
       do: raise(ArgumentError, "invalid insertion policy")
 
     %Encoder{
@@ -159,21 +176,31 @@ defmodule Qpax do
   defdelegate capacity(e, n), to: Encoder
 
   @doc """
-  Explicit insert or duplicate by absolute index. Deferred operations have no effect.
+  Insert a field, or duplicate an entry already in the table.
+
+  Give the entry to duplicate as a field or as an absolute index. A missing
+  entry returns `{:error, :dynamic_index}`. Deferred operations have no effect.
 
   Never-indexed fields cannot be inserted. Passing one, or anything else that is
   not a pair of binaries or a duplicate, raises `ArgumentError`.
   """
-  @spec insert(encoder, {binary, binary} | {:duplicate, non_neg_integer}) ::
+  @spec insert(
+          encoder,
+          {binary, binary} | {:duplicate, non_neg_integer | {binary, binary}}
+        ) ::
           {:ok, binary, encoder} | {:deferred, encoder} | failure
-  def insert(e, {:duplicate, _} = source), do: Encoder.insert(e, source)
+  def insert(e, {:duplicate, i} = source) when is_integer(i), do: Encoder.insert(e, source)
+
+  def insert(e, {:duplicate, {k, v}} = source) when is_binary(k) and is_binary(v),
+    do: Encoder.insert(e, source)
+
   def insert(e, {k, v} = pair) when is_binary(k) and is_binary(v), do: Encoder.insert(e, pair)
 
   # Leave the field out of the message, since it may hold a secret.
   def insert(_, {_, _, :never}),
     do: raise(ArgumentError, "never-indexed fields cannot be inserted")
 
-  def insert(_, _), do: raise(ArgumentError, "expected a pair of binaries or {:duplicate, index}")
+  def insert(_, _), do: raise(ArgumentError, "expected a pair of binaries or {:duplicate, entry}")
 
   @doc """
   Returns section, ordered encoder instructions and replacement state.

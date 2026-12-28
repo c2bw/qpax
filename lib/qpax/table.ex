@@ -1,11 +1,14 @@
 defmodule Qpax.Table do
   @moduledoc false
+  @derive {Inspect, only: [:cap, :bytes, :total]}
   defstruct cap: 0, bytes: 0, total: 0, rows: %{}, exact: %{}, names: %{}
   def size({k, v}), do: 32 + byte_size(k) + byte_size(v)
   def get(t, i), do: Map.get(t.rows, i) || throw(:dynamic_index)
 
+  # A slice keeps the whole received buffer alive. Copying past this bound limits
+  # an entry to four times its accounted size, which includes 32 octets overhead.
   def compact(b) do
-    if :binary.referenced_byte_size(b) > max(4096, 4 * byte_size(b)), do: :binary.copy(b), else: b
+    if :binary.referenced_byte_size(b) > 4 * byte_size(b) + 64, do: :binary.copy(b), else: b
   end
 
   def put(t, {k, v} = pair, guard) do

@@ -20,7 +20,7 @@ Add qpax to your dependencies in `mix.exs`. It requires Elixir 1.16 or later.
 ```elixir
 def deps do
   [
-    {:qpax, "~> 0.1.1"}
+    {:qpax, "~> 0.1.2"}
   ]
 end
 ```
@@ -72,6 +72,17 @@ headers = [{":method", "GET"}, {":authority", "example.org"}]
 {:ok, _encoder} = Qpax.feed_decoder(encoder, feedback)
 ```
 
+By default the encoder adds only a few common headers to the table, such as `:authority` and `user-agent`. Name any others that repeat on your connections, but leave out secrets such as cookies:
+
+```elixir
+encoder =
+  Qpax.encoder(
+    capacity: 4096,
+    blocked: 16,
+    policy: {:auto, ["accept-encoding", "x-client-version"]}
+  )
+```
+
 Always keep the returned state, and send the returned bytes once and in order:
 
 | Bytes from | Send on |
@@ -105,7 +116,7 @@ qpax covers QPACK only. Your code is responsible for QUIC transport, HTTP/3 fram
 - [Examples](https://github.com/c2bw/qpax/tree/main/examples): a full exchange and an HTTP/3 caller
 - [Changelog](CHANGELOG.md)
 
-The API may change before 1.0.
+The API may change before 1.0. To report a vulnerability, see the [security policy](https://github.com/c2bw/qpax/blob/main/SECURITY.md).
 
 ## License
 

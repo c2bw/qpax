@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.2 (2026-12-28)
+
+Fixed
+
+- Automatic insertion no longer stops for good once the dynamic table is full. An entry used by every section, such as `:authority`, could never be evicted and blocked all later inserts. The encoder now copies such entries to the front when needed. Once the table is full, it inserts a field only if the field repeats and the entries it displaces have fallen out of use.
+- `inspect/1` on encoder and decoder states no longer shows field values, which could put cookies and other secrets in logs.
+- Processing decoder feedback no longer scans every unacknowledged stream for each instruction.
+- A table entry keeps at most four times its accounted size of received data in memory. Small entries used to keep whole packets of up to 4 KiB.
+
+Added
+
+- `policy: {:auto, names}` inserts more field names automatically, and `policy: fun` decides for each field.
+- `Qpax.insert(encoder, {:duplicate, {name, value}})` duplicates an entry without its index.
+- A [security policy](https://github.com/c2bw/qpax/blob/main/SECURITY.md).
+
 ## 0.1.1 (2026-12-28)
 
 Fixes two ways a hostile peer could exhaust CPU or memory. Upgrading is recommended for anyone using a decoder with nonzero capacity.
